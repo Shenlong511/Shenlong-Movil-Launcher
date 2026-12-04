@@ -315,7 +315,14 @@ private fun AppearanceSection(settings: LauncherSettings, repo: AppRepository, p
     }
 
     SectionTitle("ESTILO DE PANELES Y BORDES", palette)
-    Chips(listOf("neon" to "Neón", "glass" to "Cristal", "flat" to "Plano"), settings.uiStyle, palette) { settings.uiStyle = it }
+    Chips(
+        listOf(
+            "neon" to "Neón", "glass" to "Cristal", "flat" to "Plano", "outline" to "Contorno",
+            "thick" to "Borde grueso", "double" to "Doble borde", "dashed" to "Punteado",
+            "soft" to "Suave", "cut" to "Recortado", "square" to "Cuadrado"
+        ),
+        settings.uiStyle, palette
+    ) { settings.uiStyle = it }
 
     SectionTitle("COLOR NEÓN", palette)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -735,7 +742,7 @@ private fun AboutSection(palette: NeonPalette, onSetDefault: () -> Unit) {
     }
     Spacer(Modifier.height(14.dp))
     Text("Shenlong Movil Launcher", color = palette.theme.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-    Text("Versión 1.1.4", color = palette.accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    Text("Versión 1.2.0", color = palette.accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
     Spacer(Modifier.height(14.dp))
     Hint("Un launcher moderno con estilo neón para celulares y tablets: cajón de apps, temas, multicolor, fondos con imagen y video, apps ocultas, carpetas y gestos.", palette)
     Spacer(Modifier.height(10.dp))

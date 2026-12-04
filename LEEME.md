@@ -1,4 +1,4 @@
-# Shenlong Movil Launcher (v1.1.4)
+# Shenlong Movil Launcher (v1.2.0)
 
 Launcher moderno con estilo neón para celulares y tablets (Android 8.0+).
 Kotlin + Jetpack Compose. Package: `com.shenlong.movil.launcher`
@@ -50,7 +50,7 @@ Edita `namespace` y `applicationId` en `app/build.gradle.kts` y renombra la carp
 - Gestos: doble toque = bloquear (con **administrador de dispositivo**, sin accesibilidad), deslizar abajo en el inicio = notificaciones, deslizar abajo en el cajón = cerrarlo.
 - Dock en modo **Fijo** (hasta N apps y el logo al centro) o **Deslizable**. Carpetas en el inicio o en el dock.
 - En el inicio: mantén presionada una app y arrástrala. A otra celda = moverla; sobre otra app = crear carpeta (o sobre una carpeta = agregarla); sobre el dock = fijarla ahí. El menú también tiene "Quitar del inicio".
-- 19 temas (2 claros), estilos de panel Neón / Cristal / Plano y 6 formas de ícono.
+- 32 temas (incluye festivos: Navidad, Reyes Magos, 14 de febrero, Día de las Madres, Día del Padre, Independencia, Día de Muertos, Halloween, Año Nuevo, Primavera, Día del Niño, Revolución), 10 estilos de panel/borde y 6 formas de ícono.
 - Packs de iconos, respaldo/restauración, ahorro de batería con video.
 
 ## Fondos

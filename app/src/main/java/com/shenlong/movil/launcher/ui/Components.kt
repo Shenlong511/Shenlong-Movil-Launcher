@@ -59,7 +59,7 @@ fun AppIconView(
     modifier: Modifier = Modifier,
     showLabel: Boolean = settings.showLabels,
     onClick: () -> Unit,
-    onLongClick: () -> Unit = {}
+    onLongClick: (() -> Unit)? = null
 ) {
     val version = repo.iconVersion
     val icon by produceState<Pair<ImageBitmap, Boolean>?>(repo.cachedIcon(app), app.key, version) {
@@ -135,7 +135,7 @@ fun NeonCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable () -> Unit
 ) {
-    val shape = RoundedCornerShape(corner)
+    val shape = palette.panelShape(corner)
     Box(
         modifier = modifier
             .clip(shape)

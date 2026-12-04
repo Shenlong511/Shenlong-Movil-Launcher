@@ -297,11 +297,11 @@ fun HomeScreen(
                                     AppIconView(
                                         a, repo, settings, palette, iconSize,
                                         onClick = { Utils.launchApp(ctx, a) },
-                                        onLongClick = {}
+                                        onLongClick = null
                                     )
                                 }
                                 is HomeItem.Folder -> store.folderById(item.id)?.let { f ->
-                                    FolderIconView(f, appMap, repo, settings, palette, iconSize, onClick = { onOpenFolder(f.id) })
+                                    FolderIconView(f, appMap, repo, settings, palette, iconSize, onClick = { onOpenFolder(f.id) }, onLongClick = null)
                                 }
                             }
                         }
@@ -491,7 +491,7 @@ fun FolderIconView(
     iconSize: Dp,
     showLabel: Boolean = settings.showLabels,
     onClick: () -> Unit,
-    onLongClick: () -> Unit = onClick
+    onLongClick: (() -> Unit)? = onClick
 ) {
     val shape = iconShapeOf(settings.iconShape)
     val preview = folder.apps.filter { it !in settings.hiddenApps }.mapNotNull { appMap[it] }.take(4)

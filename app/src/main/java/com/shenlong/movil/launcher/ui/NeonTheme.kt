@@ -27,6 +27,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.draw.drawWithContent
 import com.shenlong.movil.launcher.data.LauncherSettings
 
 /** Un tema completo: fondos, superficies y colores neón por defecto. */
@@ -117,6 +121,54 @@ val Themes = listOf(
     LauncherTheme(
         "menta", "Menta (claro)", Color(0xFFECFFF6), Color(0xFFFFFFFF), Color(0xFF072A1C), Color(0xFF4F7A68),
         listOf(Color(0xFF00B96B), Color(0xFF00A3FF), Color(0xFF9B5CFF)), dark = false
+    ),
+    LauncherTheme(
+        "navidad", "Navidad", Color(0xFF07140D), Color(0xFF0F2A1B), Color(0xFFFFF6F0), Color(0xFFB5D6BF),
+        listOf(Color(0xFFFF2D2D), Color(0xFF2EE66B), Color(0xFFFFD54A))
+    ),
+    LauncherTheme(
+        "reyes", "Reyes Magos", Color(0xFF0B0720), Color(0xFF1B1245), Color(0xFFFFF8E1), Color(0xFFC9B98A),
+        listOf(Color(0xFFFFC400), Color(0xFF7C4DFF), Color(0xFF26C6DA))
+    ),
+    LauncherTheme(
+        "sanvalentin", "14 de febrero", Color(0xFF14030C), Color(0xFF2E0A1C), Color(0xFFFFF0F5), Color(0xFFE8A0BC),
+        listOf(Color(0xFFFF1F6D), Color(0xFFFF6FA5), Color(0xFFFFC2D9))
+    ),
+    LauncherTheme(
+        "madres", "Día de las Madres", Color(0xFF160511), Color(0xFF331030), Color(0xFFFFF2FA), Color(0xFFE2A6D2),
+        listOf(Color(0xFFFF5CB8), Color(0xFFFFB347), Color(0xFFB36BFF))
+    ),
+    LauncherTheme(
+        "padre", "Día del Padre", Color(0xFF020A14), Color(0xFF0A1E36), Color(0xFFEAF4FF), Color(0xFF8EB0D6),
+        listOf(Color(0xFF2979FF), Color(0xFF00B8D4), Color(0xFFC0C8D6))
+    ),
+    LauncherTheme(
+        "independencia", "Independencia de México", Color(0xFF02100A), Color(0xFF082A1A), Color(0xFFFFFFFF), Color(0xFFB7D9C4),
+        listOf(Color(0xFF00C853), Color(0xFFFFFFFF), Color(0xFFFF1744))
+    ),
+    LauncherTheme(
+        "muertos", "Día de Muertos", Color(0xFF0F0618), Color(0xFF281040), Color(0xFFFFF3E0), Color(0xFFD1A978),
+        listOf(Color(0xFFFF9100), Color(0xFFD500F9), Color(0xFFFFEA00))
+    ),
+    LauncherTheme(
+        "halloween", "Halloween", Color(0xFF0A0500), Color(0xFF241100), Color(0xFFFFF1E0), Color(0xFFD9A15F),
+        listOf(Color(0xFFFF6D00), Color(0xFF8E24AA), Color(0xFF76FF03))
+    ),
+    LauncherTheme(
+        "anonuevo", "Año Nuevo", Color(0xFF05050A), Color(0xFF14141F), Color(0xFFFFFBEA), Color(0xFFC9C3A0),
+        listOf(Color(0xFFFFD700), Color(0xFFE0E0E0), Color(0xFFFF4081))
+    ),
+    LauncherTheme(
+        "primavera", "Primavera", Color(0xFFF4FFF0), Color(0xFFFFFFFF), Color(0xFF1B2E14), Color(0xFF6A8A5C),
+        listOf(Color(0xFFFF6FB5), Color(0xFF7ED957), Color(0xFFFFC93C)), dark = false
+    ),
+    LauncherTheme(
+        "dianino", "Día del Niño", Color(0xFFF2F8FF), Color(0xFFFFFFFF), Color(0xFF14223A), Color(0xFF6A7FA0),
+        listOf(Color(0xFFFF5252), Color(0xFFFFD600), Color(0xFF29B6F6)), dark = false
+    ),
+    LauncherTheme(
+        "revolucion", "Revolución Mexicana", Color(0xFF100A04), Color(0xFF2A1C0C), Color(0xFFFFF4E0), Color(0xFFCFAE7A),
+        listOf(Color(0xFFD84315), Color(0xFFFFB300), Color(0xFF2E7D32))
     )
 )
 
@@ -155,7 +207,17 @@ class NeonPalette(
     fun surfaceAlpha(base: Float): Float = when (style) {
         "glass" -> base * 0.55f
         "flat" -> (base + 0.3f).coerceAtMost(0.95f)
+        "outline" -> base * 0.2f
+        "soft" -> (base * 0.9f).coerceAtMost(0.9f)
+        "square", "cut" -> (base + 0.1f).coerceAtMost(0.95f)
         else -> base
+    }
+
+    /** Forma de los paneles según el estilo. */
+    fun panelShape(corner: Dp): Shape = when (style) {
+        "cut" -> CutCornerShape(corner * 0.7f)
+        "square" -> RoundedCornerShape(4.dp)
+        else -> RoundedCornerShape(corner)
     }
 }
 
@@ -236,7 +298,7 @@ fun DrawScope.neonGlowRect(color: Color, glow: Float, radius: Float, stroke: Flo
 @Suppress("unused")
 private val keepImports = listOf(SolidColor(Color.Black), Offset.Zero, Size.Zero, CornerRadius.Zero)
 
-/** Borde de paneles según el estilo elegido: Neón (degradado), Cristal (fino y translúcido) o Plano (sin borde). */
+/** Borde de paneles según el estilo elegido. */
 fun Modifier.neonBorder(palette: NeonPalette, shape: Shape, width: Dp = 1.5.dp): Modifier = when (palette.style) {
     "flat" -> this
     "glass" -> this.border(
@@ -244,5 +306,22 @@ fun Modifier.neonBorder(palette: NeonPalette, shape: Shape, width: Dp = 1.5.dp):
         Brush.linearGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.3f))),
         shape
     )
+    "outline" -> this.border(1.5.dp, SolidColor(palette.accent), shape)
+    "thick" -> this.border(3.5.dp, palette.brush, shape)
+    "double" -> this
+        .border(1.5.dp, palette.brush, shape)
+        .padding(4.dp)
+        .border(1.dp, SolidColor(palette.accent.copy(alpha = 0.55f)), shape)
+    "dashed" -> this.drawWithContent {
+        drawContent()
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val w = 2.dp.toPx()
+        drawOutline(
+            outline, palette.brush,
+            style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+        )
+    }
+    "soft" -> this.border(1.dp, SolidColor(palette.accent.copy(alpha = 0.3f)), shape)
+    "cut", "square" -> this.border(width, palette.brush, shape)
     else -> this.border(width, palette.brush, shape)
 }
