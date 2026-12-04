@@ -1,4 +1,4 @@
-# Shenlong Movil Launcher
+# Shenlong Movil Launcher (v1.1.4)
 
 Launcher moderno con estilo neón para celulares y tablets (Android 8.0+).
 Kotlin + Jetpack Compose. Package: `com.shenlong.movil.launcher`
@@ -30,24 +30,28 @@ Repositorio > **Settings > Secrets and variables > Actions > New repository secr
 Crea el repositorio nuevo, agrega esta carpeta, haz *Commit* y *Push* a `main`.
 Entra a la pestaña **Actions**: el flujo "Compilar APK" corre solo. Al terminar, descarga el APK en **Artifacts > Shenlong-Movil-Launcher-APK**.
 
-Para publicar en *Releases*, crea una etiqueta: `v1.0.0`.
+Para publicar en *Releases*, crea una etiqueta: `v1.1.0`.
 
 > Si todavía no pones los Secrets, el APK se compila igual pero firmado con la llave de depuración.
 
 ## Cambiar el package name
 Edita `namespace` y `applicationId` en `app/build.gradle.kts` y renombra la carpeta `app/src/main/java/com/shenlong/movil/launcher`
-(y la línea `package` de cada archivo `.kt`, además de `.LockAccessibilityService` en `proguard-rules.pro`).
+(y la línea `package` de cada archivo `.kt`, además de la clase `LockAdminReceiver` en `proguard-rules.pro`).
 
 ## Qué incluye
 - Inicio con reloj, buscador, dock, apps y carpetas. Desliza arriba: cajón de apps. Mantén presionado un espacio vacío: Ajustes.
 - Cajón: cuadrícula o lista, A-Z / Z-A, letras laterales, búsqueda.
 - Se adapta solo a celular, tablet, vertical y horizontal (columnas e íconos según el ancho, respeta muescas y teclado).
 - Ajustes > Pantalla principal > **Permitir la rotación de la pantalla principal**.
-- 6 temas, 9 colores neón fijos y **Multicolor** animado con velocidad e intensidad de brillo.
+- 9 colores neón fijos y **Multicolor** animado con velocidad e intensidad de brillo.
 - 10 imágenes + 10 videos neón incluidos, e imagen/video propios desde la galería.
 - Mostrar/ocultar apps una por una, todas a la vez, o con mantener presionado. Protección con PIN o huella.
 - Donación con tu imagen y botones para copiar cuenta y CLABE SPEI.
-- Gestos (doble toque = bloquear, deslizar abajo = notificaciones), packs de iconos, respaldo/restauración, ahorro de batería con video.
+- Gestos: doble toque = bloquear (con **administrador de dispositivo**, sin accesibilidad), deslizar abajo en el inicio = notificaciones, deslizar abajo en el cajón = cerrarlo.
+- Dock en modo **Fijo** (hasta N apps y el logo al centro) o **Deslizable**. Carpetas en el inicio o en el dock.
+- En el inicio: mantén presionada una app y arrástrala. A otra celda = moverla; sobre otra app = crear carpeta (o sobre una carpeta = agregarla); sobre el dock = fijarla ahí. El menú también tiene "Quitar del inicio".
+- 19 temas (2 claros), estilos de panel Neón / Cristal / Plano y 6 formas de ícono.
+- Packs de iconos, respaldo/restauración, ahorro de batería con video.
 
 ## Fondos
 Están en `app/src/main/assets/` (`backgrounds/`, `videos/`, `thumbs/`). Para cambiar un video, reemplaza el `.mp4` conservando el nombre (`v01.mp4` ... `v10.mp4`).

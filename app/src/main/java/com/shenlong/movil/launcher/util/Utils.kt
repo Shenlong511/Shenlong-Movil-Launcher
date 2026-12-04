@@ -1,9 +1,11 @@
 package com.shenlong.movil.launcher.util
 
 import android.app.Activity
+import android.app.admin.DevicePolicyManager
 import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -14,7 +16,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import com.shenlong.movil.launcher.LockAccessibilityService
+import com.shenlong.movil.launcher.LockAdminReceiver
 import com.shenlong.movil.launcher.data.AppEntry
 import java.security.MessageDigest
 
@@ -69,38 +71,67 @@ object Utils {
         Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
     }
 
-    // ------------------------------------------------------------------ Gestos
+    // ------------------------------------------------------------------ Bloqueo de pantalla (Administrador de dispositivo)
 
-    fun lockScreen(ctx: Context) {
-        val svc = LockAccessibilityService.instance
-        if (svc != null) {
-            svc.lock()
-        } else {
-            toast(ctx, "Activa el servicio de accesibilidad en Ajustes > Gestos")
+    private fun adminComponent(ctx: Context) = ComponentName(ctx, LockAdminReceiver::class.java)
+
+    private fun dpm(ctx: Context) = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+
+    fun isLockAdminActive(ctx: Context): Boolean =
+        try {
+            dpm(ctx).isAdminActive(adminComponent(ctx))
+        } catch (e: Exception) {
+            false
+        }
+
+    /** Abre la pantalla del sistema que pide activar el administrador (solo bloqueo de pantalla). */
+    fun requestLockAdmin(ctx: Context) {
+        try {
+            val i = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent(ctx))
+                .putExtra(
+                    DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                    "Solo se usa para bloquear la pantalla con doble toque. No puede borrar ni leer nada de tu teléfono."
+                )
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+        } catch (e: Exception) {
+            toast(ctx, "Tu teléfono no permite activar el administrador de dispositivo")
         }
     }
 
+    fun removeLockAdmin(ctx: Context) {
+        try {
+            dpm(ctx).removeActiveAdmin(adminComponent(ctx))
+            toast(ctx, "Administrador desactivado")
+        } catch (e: Exception) {
+            toast(ctx, "No se pudo desactivar")
+        }
+    }
+
+    fun lockScreen(ctx: Context) {
+        if (isLockAdminActive(ctx)) {
+            try {
+                dpm(ctx).lockNow()
+            } catch (e: Exception) {
+                toast(ctx, "No se pudo bloquear la pantalla")
+            }
+        } else {
+            toast(ctx, "Para bloquear con doble toque, actívalo en Ajustes > Gestos")
+        }
+    }
+
+    // ------------------------------------------------------------------ Notificaciones
+
+    /** Abre el panel de notificaciones (permiso EXPAND_STATUS_BAR; algunos teléfonos lo bloquean). */
     @Suppress("PrivateApi")
     fun openNotifications(ctx: Context) {
-        val svc = LockAccessibilityService.instance
-        if (svc != null) {
-            svc.openNotifications()
-            return
-        }
         try {
             val sbs = ctx.getSystemService("statusbar")
             val cls = Class.forName("android.app.StatusBarManager")
             cls.getMethod("expandNotificationsPanel").invoke(sbs)
         } catch (e: Throwable) {
             // sin permiso o bloqueado por el sistema
-        }
-    }
-
-    fun openAccessibilitySettings(ctx: Context) {
-        try {
-            ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) {
-            toast(ctx, "No se pudo abrir Accesibilidad")
         }
     }
 

@@ -19,7 +19,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
@@ -61,6 +65,58 @@ val Themes = listOf(
     LauncherTheme(
         "claro", "Claro", Color(0xFFF2F0FF), Color(0xFFFFFFFF), Color(0xFF14102B), Color(0xFF5C557F),
         listOf(Color(0xFF6C2BFF), Color(0xFF00A3FF), Color(0xFFFF2D9B)), dark = false
+    ),
+    LauncherTheme(
+        "oceano", "Océano", Color(0xFF00101F), Color(0xFF052338), Color(0xFFE6FBFF), Color(0xFF7FB6C9),
+        listOf(Color(0xFF00B4FF), Color(0xFF00FFD5), Color(0xFF7A5CFF))
+    ),
+    LauncherTheme(
+        "sakura", "Sakura", Color(0xFF14060F), Color(0xFF2A0C1F), Color(0xFFFFEFF7), Color(0xFFE3A1C4),
+        listOf(Color(0xFFFF7EB6), Color(0xFFFF4DA6), Color(0xFFC77DFF))
+    ),
+    LauncherTheme(
+        "matrix", "Matrix", Color(0xFF000A02), Color(0xFF04180A), Color(0xFFD6FFE0), Color(0xFF6FBF84),
+        listOf(Color(0xFF00FF41), Color(0xFF39FF14), Color(0xFF00C853))
+    ),
+    LauncherTheme(
+        "atardecer", "Atardecer", Color(0xFF12050A), Color(0xFF2B0D14), Color(0xFFFFF1E6), Color(0xFFE7A98F),
+        listOf(Color(0xFFFF5E3A), Color(0xFFFF2E93), Color(0xFFFFC400))
+    ),
+    LauncherTheme(
+        "hielo", "Hielo", Color(0xFF040B14), Color(0xFF0C1B2E), Color(0xFFF0FAFF), Color(0xFF8FB3CC),
+        listOf(Color(0xFF7DF9FF), Color(0xFFA5C8FF), Color(0xFFFFFFFF))
+    ),
+    LauncherTheme(
+        "galaxia", "Galaxia", Color(0xFF07031A), Color(0xFF170A3A), Color(0xFFF3EEFF), Color(0xFFA99BE0),
+        listOf(Color(0xFF7C4DFF), Color(0xFFE040FB), Color(0xFF18FFFF))
+    ),
+    LauncherTheme(
+        "dragon", "Dragón Dorado", Color(0xFF0B0700), Color(0xFF1F1500), Color(0xFFFFF8E1), Color(0xFFD9B96B),
+        listOf(Color(0xFFFFD700), Color(0xFFFF8F00), Color(0xFFFF3D00))
+    ),
+    LauncherTheme(
+        "vaporwave", "Vaporwave", Color(0xFF0D0221), Color(0xFF261447), Color(0xFFFFF0FB), Color(0xFFC9A6E8),
+        listOf(Color(0xFFFF71CE), Color(0xFF01CDFE), Color(0xFF05FFA1))
+    ),
+    LauncherTheme(
+        "esmeralda", "Esmeralda", Color(0xFF00120D), Color(0xFF04271D), Color(0xFFE8FFF6), Color(0xFF7FC9AE),
+        listOf(Color(0xFF00E676), Color(0xFF1DE9B6), Color(0xFF00B0FF))
+    ),
+    LauncherTheme(
+        "lava", "Lava", Color(0xFF0F0000), Color(0xFF2A0505), Color(0xFFFFECEC), Color(0xFFE59A9A),
+        listOf(Color(0xFFFF1744), Color(0xFFFF6D00), Color(0xFFFFD600))
+    ),
+    LauncherTheme(
+        "medianoche", "Medianoche", Color(0xFF02040F), Color(0xFF0A1030), Color(0xFFEAF0FF), Color(0xFF8D9BD0),
+        listOf(Color(0xFF448AFF), Color(0xFF536DFE), Color(0xFFB388FF))
+    ),
+    LauncherTheme(
+        "candy", "Candy (claro)", Color(0xFFFFF0F8), Color(0xFFFFFFFF), Color(0xFF2A0F24), Color(0xFF86607A),
+        listOf(Color(0xFFFF4D9D), Color(0xFF7C4DFF), Color(0xFF00C2FF)), dark = false
+    ),
+    LauncherTheme(
+        "menta", "Menta (claro)", Color(0xFFECFFF6), Color(0xFFFFFFFF), Color(0xFF072A1C), Color(0xFF4F7A68),
+        listOf(Color(0xFF00B96B), Color(0xFF00A3FF), Color(0xFF9B5CFF)), dark = false
     )
 )
 
@@ -92,8 +148,16 @@ class NeonPalette(
     val theme: LauncherTheme,
     val accent: Color,                 // color principal (en multicolor cambia con el tiempo)
     val brush: Brush,                  // degradado para bordes y brillos
-    val glow: Float                    // 0..1
-)
+    val glow: Float,                   // 0..1
+    val style: String = "neon"         // neon, glass, flat
+) {
+    /** Transparencia de los paneles según el estilo. */
+    fun surfaceAlpha(base: Float): Float = when (style) {
+        "glass" -> base * 0.55f
+        "flat" -> (base + 0.3f).coerceAtMost(0.95f)
+        else -> base
+    }
+}
 
 private fun colorAt(colors: List<Color>, t: Float): Color {
     val tt = ((t % 1f) + 1f) % 1f
@@ -125,17 +189,17 @@ fun rememberPalette(settings: LauncherSettings): NeonPalette {
             val base = colorAt(RainbowColors, phase)
             val c2 = colorAt(RainbowColors, phase + 0.33f)
             val c3 = colorAt(RainbowColors, phase + 0.66f)
-            NeonPalette(theme, base, Brush.linearGradient(listOf(base, c2, c3, base)), settings.glow)
+            NeonPalette(theme, base, Brush.linearGradient(listOf(base, c2, c3, base)), settings.glow, settings.uiStyle)
         }
         "theme" -> {
             val cols = theme.neon
             val a = cols.first()
-            NeonPalette(theme, a, Brush.linearGradient(cols + cols.first()), settings.glow)
+            NeonPalette(theme, a, Brush.linearGradient(cols + cols.first()), settings.glow, settings.uiStyle)
         }
         else -> {
             val c = AccentOptions.firstOrNull { it.id == accentId }?.color ?: theme.neon.first()
             val c2 = lerp(c, Color.White, 0.35f)
-            NeonPalette(theme, c, Brush.linearGradient(listOf(c, c2, c)), settings.glow)
+            NeonPalette(theme, c, Brush.linearGradient(listOf(c, c2, c)), settings.glow, settings.uiStyle)
         }
     }
 }
@@ -144,6 +208,8 @@ fun iconShapeOf(id: String): Shape = when (id) {
     "circle" -> CircleShape
     "square" -> RoundedCornerShape(4.dp)
     "rounded" -> RoundedCornerShape(14.dp)
+    "leaf" -> RoundedCornerShape(topStart = 28.dp, topEnd = 6.dp, bottomEnd = 28.dp, bottomStart = 6.dp)
+    "cut" -> CutCornerShape(14.dp)
     else -> RoundedCornerShape(22.dp)    // squircle
 }
 
@@ -169,3 +235,14 @@ fun DrawScope.neonGlowRect(color: Color, glow: Float, radius: Float, stroke: Flo
 
 @Suppress("unused")
 private val keepImports = listOf(SolidColor(Color.Black), Offset.Zero, Size.Zero, CornerRadius.Zero)
+
+/** Borde de paneles según el estilo elegido: Neón (degradado), Cristal (fino y translúcido) o Plano (sin borde). */
+fun Modifier.neonBorder(palette: NeonPalette, shape: Shape, width: Dp = 1.5.dp): Modifier = when (palette.style) {
+    "flat" -> this
+    "glass" -> this.border(
+        1.dp,
+        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.3f))),
+        shape
+    )
+    else -> this.border(width, palette.brush, shape)
+}

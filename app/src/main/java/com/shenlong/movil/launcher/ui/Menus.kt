@@ -125,15 +125,18 @@ fun AppMenuDialog(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )
                 MenuRow("Abrir", palette) { onDismiss(); Utils.launchApp(ctx, app) }
-                if (!store.isOnHome(app.key)) {
+                if (store.isOnHome(app.key)) {
+                    MenuRow("Quitar del inicio", palette) { store.removeAppFromHome(app.key); onDismiss() }
+                } else {
                     MenuRow("Agregar al inicio", palette) { store.addToHome(app.key); onDismiss() }
                 }
                 if (app.key in store.dock) {
                     MenuRow("Quitar del dock", palette) { store.removeFromDock(app.key); onDismiss() }
                 } else {
                     MenuRow("Agregar al dock", palette) {
-                        if (store.dock.size >= HomeStore.MAX_DOCK) Utils.toast(ctx, "El dock está lleno")
-                        else store.addToDock(app.key)
+                        if (!store.addToDock(app.key, settings.dockCapacity)) {
+                            Utils.toast(ctx, "El dock está lleno (máx. ${settings.dockCapacity}). Puedes cambiarlo en Ajustes > Pantalla principal.")
+                        }
                         onDismiss()
                     }
                 }
@@ -141,6 +144,11 @@ fun AppMenuDialog(
                 store.folders.forEach { f ->
                     if (app.key !in f.apps) {
                         MenuRow("Agregar a carpeta: ${f.name}", palette) { store.addToFolder(f.id, app.key); onDismiss() }
+                    }
+                }
+                store.folders.forEach { f ->
+                    if (app.key in f.apps) {
+                        MenuRow("Quitar de la carpeta: ${f.name}", palette) { store.removeFromFolder(f.id, app.key); onDismiss() }
                     }
                 }
                 MenuRow(if (hidden) "Mostrar app" else "Ocultar app", palette) {
@@ -159,7 +167,7 @@ fun AppMenuDialog(
 fun NameDialog(title: String, initial: String, palette: NeonPalette, onDismiss: () -> Unit, onOk: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     Dialog(onDismissRequest = onDismiss) {
-        NeonCard(palette) {
+        DialogCard(palette) {
             Column {
                 Text(title, color = palette.accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(Modifier.height(12.dp))
@@ -195,7 +203,7 @@ fun FolderDialog(
         }
     }
     Dialog(onDismissRequest = onDismiss) {
-        NeonCard(palette) {
+        DialogCard(palette) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     folder.name, color = palette.accent, fontWeight = FontWeight.Bold, fontSize = 20.sp,
@@ -204,7 +212,7 @@ fun FolderDialog(
                 Text("Toca el nombre para cambiarlo", color = palette.theme.textDim, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    folder.apps.mapNotNull { apps[it] }.chunked(3).forEach { rowApps ->
+                    folder.apps.filter { it !in settings.hiddenApps }.mapNotNull { apps[it] }.chunked(3).forEach { rowApps ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             rowApps.forEach { a ->
                                 AppIconView(
@@ -219,6 +227,16 @@ fun FolderDialog(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+                val inDock = store.folderInDock(folder.id)
+                NeonButton(if (inDock) "Mover al inicio" else "Mover al dock", palette, filled = false) {
+                    if (inDock) {
+                        store.moveFolderToHome(folder.id)
+                    } else if (!store.moveFolderToDock(folder.id, settings.dockCapacity)) {
+                        Utils.toast(ctx, "El dock está lleno (máx. ${settings.dockCapacity})")
+                    }
+                    onDismiss()
+                }
+                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NeonButton("Eliminar carpeta", palette, filled = false) { store.deleteFolder(folder.id); onDismiss() }
                     NeonButton("Cerrar", palette, onClick = onDismiss)
@@ -242,7 +260,7 @@ fun PinDialog(
     var pin2 by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss) {
-        NeonCard(palette) {
+        DialogCard(palette) {
             Column {
                 Text(title, color = palette.accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(Modifier.height(12.dp))
@@ -270,6 +288,30 @@ fun PinDialog(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Nueva carpeta: nombre y lugar donde se coloca (inicio o dock). */
+@Composable
+fun NewFolderDialog(palette: NeonPalette, onDismiss: () -> Unit, onCreate: (name: String, inDock: Boolean) -> Unit) {
+    var text by remember { mutableStateOf("Carpeta") }
+    Dialog(onDismissRequest = onDismiss) {
+        DialogCard(palette) {
+            Column {
+                Text("Nueva carpeta", color = palette.accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Spacer(Modifier.height(12.dp))
+                NeonTextField(text, { text = it.take(24) }, palette, "Nombre", Modifier.fillMaxWidth())
+                Spacer(Modifier.height(14.dp))
+                Text("¿Dónde la quieres poner?", color = palette.theme.textDim, fontSize = 14.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NeonButton("En el inicio", palette) { onCreate(text.trim(), false) }
+                    NeonButton("En el dock", palette) { onCreate(text.trim(), true) }
+                }
+                Spacer(Modifier.height(10.dp))
+                NeonButton("Cancelar", palette, filled = false, onClick = onDismiss)
             }
         }
     }

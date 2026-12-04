@@ -5,15 +5,54 @@ import androidx.compose.runtime.mutableStateListOf
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Elemento del inicio con su posición en la cuadrícula (col/row = -1: sin posición, se acomoda solo). */
 sealed class HomeItem {
-    data class App(val key: String) : HomeItem()
-    data class Folder(val id: String) : HomeItem()
+    abstract val col: Int
+    abstract val row: Int
+
+    data class App(val key: String, override val col: Int = -1, override val row: Int = -1) : HomeItem()
+    data class Folder(val id: String, override val col: Int = -1, override val row: Int = -1) : HomeItem()
+}
+
+val HomeItem.itemKey: String
+    get() = when (this) {
+        is HomeItem.App -> "a:$key"
+        is HomeItem.Folder -> "f:$id"
+    }
+
+fun HomeItem.withPos(c: Int, r: Int): HomeItem = when (this) {
+    is HomeItem.App -> copy(col = c, row = r)
+    is HomeItem.Folder -> copy(col = c, row = r)
 }
 
 data class FolderData(val id: String, val name: String, val apps: List<String>)
 
+/** Reparte los elementos en la cuadrícula respetando las posiciones guardadas. */
+fun autoPlace(items: List<HomeItem>, cols: Int, rows: Int): Map<String, Pair<Int, Int>> {
+    val result = LinkedHashMap<String, Pair<Int, Int>>()
+    val taken = HashSet<Int>()
+    val total = cols * rows
+    items.forEach {
+        if (it.col in 0 until cols && it.row in 0 until rows && taken.add(it.row * cols + it.col)) {
+            result[it.itemKey] = it.col to it.row
+        }
+    }
+    var cursor = 0
+    items.forEach {
+        if (it.itemKey !in result) {
+            while (cursor < total && cursor in taken) cursor++
+            if (cursor < total) {
+                taken.add(cursor)
+                result[it.itemKey] = (cursor % cols) to (cursor / cols)
+            }
+        }
+    }
+    return result
+}
+
 /**
- * Guarda lo que el usuario acomoda en el inicio: dock, apps sueltas y carpetas.
+ * Guarda lo que el usuario acomoda: dock, apps sueltas (con posición) y carpetas.
+ * En el dock, una app es su clave y una carpeta es "f:<id>".
  */
 class HomeStore(context: Context) {
 
@@ -34,9 +73,12 @@ class HomeStore(context: Context) {
 
             val ja = JSONArray(prefs.getString("items", "[]"))
             for (i in 0 until ja.length()) {
-                val s = ja.getString(i)
-                if (s.startsWith("a:")) items.add(HomeItem.App(s.substring(2)))
-                else if (s.startsWith("f:")) items.add(HomeItem.Folder(s.substring(2)))
+                val parts = ja.getString(i).split("|")
+                val head = parts[0]
+                val c = parts.getOrNull(1)?.toIntOrNull() ?: -1
+                val r = parts.getOrNull(2)?.toIntOrNull() ?: -1
+                if (head.startsWith("a:")) items.add(HomeItem.App(head.substring(2), c, r))
+                else if (head.startsWith("f:")) items.add(HomeItem.Folder(head.substring(2), c, r))
             }
 
             val f = JSONArray(prefs.getString("folders", "[]"))
@@ -57,12 +99,7 @@ class HomeStore(context: Context) {
         dock.forEach { d.put(it) }
 
         val ja = JSONArray()
-        items.forEach { item ->
-            when (item) {
-                is HomeItem.App -> ja.put("a:" + item.key)
-                is HomeItem.Folder -> ja.put("f:" + item.id)
-            }
-        }
+        items.forEach { ja.put("${it.itemKey}|${it.col}|${it.row}") }
 
         val f = JSONArray()
         folders.forEach { fd ->
@@ -93,22 +130,63 @@ class HomeStore(context: Context) {
         }
     }
 
-    fun removeFromHome(item: HomeItem) {
-        items.remove(item)
+    fun removeAppFromHome(key: String) {
+        items.removeAll { it is HomeItem.App && it.key == key }
+        save()
+    }
+
+    /**
+     * Mueve un elemento a otra celda. Si la celda está ocupada, ambos se intercambian.
+     * [effective] son las posiciones realmente mostradas (así nada salta de lugar).
+     */
+    fun commitMove(effective: Map<String, Pair<Int, Int>>, movingKey: String, newCol: Int, newRow: Int) {
+        val old = effective[movingKey]
+        val other = effective.entries.firstOrNull { it.key != movingKey && it.value == (newCol to newRow) }?.key
+        for (i in items.indices) {
+            val it = items[i]
+            val k = it.itemKey
+            val pos = effective[k] ?: continue
+            items[i] = when {
+                k == movingKey -> it.withPos(newCol, newRow)
+                k == other && old != null -> it.withPos(old.first, old.second)
+                else -> it.withPos(pos.first, pos.second)
+            }
+        }
+        save()
+    }
+
+    /** Fija las posiciones mostradas para que, al quitar o agrupar, nada salte de lugar. */
+    fun freeze(effective: Map<String, Pair<Int, Int>>) {
+        for (i in items.indices) {
+            val pos = effective[items[i].itemKey] ?: continue
+            items[i] = items[i].withPos(pos.first, pos.second)
+        }
+    }
+
+    /** Arrastrar una app sobre otra: crea una carpeta con las dos en la celda de la app de destino. */
+    fun createFolderFromTwo(movingKey: String, targetKey: String, col: Int, row: Int) {
+        val id = System.currentTimeMillis().toString(36)
+        folders.add(FolderData(id, "Carpeta", listOf(targetKey, movingKey)))
+        items.removeAll { it is HomeItem.App && (it.key == movingKey || it.key == targetKey) }
+        dock.remove(movingKey)
+        dock.remove(targetKey)
+        items.add(HomeItem.Folder(id, col, row))
         save()
     }
 
     // ---------------------------------------------------------------- Dock
 
-    fun addToDock(key: String) {
-        if (key !in dock && dock.size < MAX_DOCK) {
-            dock.add(key)
-            save()
-        }
+    /** @return false si el dock está lleno. */
+    fun addToDock(entry: String, capacity: Int): Boolean {
+        if (entry in dock) return true
+        if (dock.size >= capacity) return false
+        dock.add(entry)
+        save()
+        return true
     }
 
-    fun removeFromDock(key: String) {
-        dock.remove(key)
+    fun removeFromDock(entry: String) {
+        dock.remove(entry)
         save()
     }
 
@@ -116,13 +194,41 @@ class HomeStore(context: Context) {
 
     fun folderById(id: String): FolderData? = folders.firstOrNull { it.id == id }
 
-    fun createFolder(name: String, firstKey: String): String {
+    fun folderOnHome(id: String): Boolean = items.any { it is HomeItem.Folder && it.id == id }
+
+    fun folderInDock(id: String): Boolean = ("f:$id") in dock
+
+    /** Crea una carpeta con una app, en el inicio o en el dock. @return false si el dock no tenía lugar (se crea en el inicio). */
+    fun createFolder(name: String, firstKey: String, inDock: Boolean, dockCapacity: Int): Boolean {
         val id = System.currentTimeMillis().toString(36)
         folders.add(FolderData(id, name.ifBlank { "Carpeta" }, listOf(firstKey)))
         items.removeAll { it is HomeItem.App && it.key == firstKey }
-        items.add(HomeItem.Folder(id))
+        dock.remove(firstKey)
+        var placedInDock = false
+        if (inDock && dock.size < dockCapacity) {
+            dock.add("f:$id")
+            placedInDock = true
+        } else {
+            items.add(HomeItem.Folder(id))
+        }
         save()
-        return id
+        return !inDock || placedInDock
+    }
+
+    /** Mueve la carpeta al dock (si hay lugar). */
+    fun moveFolderToDock(id: String, capacity: Int): Boolean {
+        if (folderInDock(id)) return true
+        if (dock.size >= capacity) return false
+        items.removeAll { it is HomeItem.Folder && it.id == id }
+        dock.add("f:$id")
+        save()
+        return true
+    }
+
+    fun moveFolderToHome(id: String) {
+        dock.remove("f:$id")
+        if (!folderOnHome(id)) items.add(HomeItem.Folder(id))
+        save()
     }
 
     fun addToFolder(id: String, key: String) {
@@ -130,6 +236,7 @@ class HomeStore(context: Context) {
         if (idx >= 0 && key !in folders[idx].apps) {
             folders[idx] = folders[idx].copy(apps = folders[idx].apps + key)
             items.removeAll { it is HomeItem.App && it.key == key }
+            dock.remove(key)
             save()
         }
     }
@@ -156,8 +263,12 @@ class HomeStore(context: Context) {
     }
 
     fun deleteFolder(id: String) {
+        // Las apps de la carpeta vuelven al inicio (no se pierden de la vista)
+        val inside = folders.firstOrNull { it.id == id }?.apps.orEmpty()
+        inside.forEach { if (!isOnHome(it)) items.add(HomeItem.App(it)) }
         folders.removeAll { it.id == id }
         items.removeAll { it is HomeItem.Folder && it.id == id }
+        dock.remove("f:$id")
         save()
     }
 
@@ -199,9 +310,5 @@ class HomeStore(context: Context) {
         ).forEach { items.add(HomeItem.App(it.key)) }
 
         save()
-    }
-
-    companion object {
-        const val MAX_DOCK = 8
     }
 }

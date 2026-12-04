@@ -63,6 +63,7 @@ class LauncherSettings(context: Context) {
     var iconShape: String by p("icon_shape", "squircle")   // circle, squircle, rounded, square
     var showLabels: Boolean by p("show_labels", true)
     var iconPack: String by p("icon_pack", "")
+    var uiStyle: String by p("ui_style", "neon")           // neon, glass, flat
 
     // ---- Cajón de apps ----
     var drawerStyle: String by p("drawer_style", "grid")   // grid, list
@@ -75,6 +76,8 @@ class LauncherSettings(context: Context) {
     var clock24h: Boolean by p("clock_24h", true)
     var showSearchBar: Boolean by p("show_search", true)
     var showDock: Boolean by p("show_dock", true)
+    var dockMode: String by p("dock_mode", "fixed")        // fixed (logo al centro) / scroll (deslizable)
+    var dockCount: Int by p("dock_count", 4)               // apps visibles en modo fijo
 
     // ---- Fondos ----
     var wallpaperType: String by p("wp_type", "image")     // none, image, video, localImage, localVideo
@@ -94,6 +97,10 @@ class LauncherSettings(context: Context) {
 
     // ---- Otros ----
     var onboardingDone: Boolean by p("onboarding_done", false)
+
+    /** Cuántos elementos caben en el dock según el modo. */
+    val dockCapacity: Int
+        get() = if (dockMode == "scroll") 30 else dockCount.coerceIn(2, 8)
 
     companion object {
         const val PREFS_NAME = "shenlong_settings"

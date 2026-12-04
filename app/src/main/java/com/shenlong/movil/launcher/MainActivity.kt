@@ -58,9 +58,9 @@ import com.shenlong.movil.launcher.ui.AppMenuDialog
 import com.shenlong.movil.launcher.ui.DrawerScreen
 import com.shenlong.movil.launcher.ui.FolderDialog
 import com.shenlong.movil.launcher.ui.HomeScreen
-import com.shenlong.movil.launcher.ui.NameDialog
+import com.shenlong.movil.launcher.ui.NewFolderDialog
 import com.shenlong.movil.launcher.ui.NeonButton
-import com.shenlong.movil.launcher.ui.NeonCard
+import com.shenlong.movil.launcher.ui.DialogCard
 import com.shenlong.movil.launcher.ui.PinDialog
 import com.shenlong.movil.launcher.ui.SettingsScreen
 import com.shenlong.movil.launcher.ui.WallpaperLayer
@@ -249,8 +249,10 @@ private fun LauncherRoot(
                 )
             }
             newFolderFor?.let { app ->
-                NameDialog("Nueva carpeta", "Carpeta", palette, { newFolderFor = null }) { name ->
-                    store.createFolder(name, app.key); newFolderFor = null
+                NewFolderDialog(palette, { newFolderFor = null }) { name, inDock ->
+                    val ok = store.createFolder(name, app.key, inDock, settings.dockCapacity)
+                    if (!ok) Utils.toast(ctx, "El dock está lleno; la carpeta se creó en el inicio")
+                    newFolderFor = null
                 }
             }
             openFolderId?.let { id ->
@@ -287,7 +289,7 @@ private fun WelcomeDialog(
     onDismiss: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        NeonCard(palette) {
+        DialogCard(palette) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(
                     painter = painterResource(R.drawable.logo),
@@ -304,7 +306,8 @@ private fun WelcomeDialog(
                     "Shenlong Movil Launcher está listo.\n\n" +
                         "• Desliza hacia arriba para abrir el cajón de apps.\n" +
                         "• Mantén presionado un espacio vacío para abrir Ajustes.\n" +
-                        "• Mantén presionada una app para ocultarla, moverla al dock o crear carpetas.",
+                        "• Mantén presionada una app para ocultarla, moverla al dock o crear carpetas.\n" +
+                        "• En el inicio, mantén presionada una app y arrástrala: a otra celda para moverla, sobre otra app para crear una carpeta, o al dock para fijarla.",
                     color = palette.theme.text, fontSize = 14.sp, textAlign = TextAlign.Start
                 )
                 Spacer(Modifier.height(16.dp))

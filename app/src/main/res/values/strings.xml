@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Shenlong Movil Launcher</string>
-    <string name="a11y_description">Permite bloquear la pantalla con doble toque y abrir las notificaciones con un gesto en Shenlong Movil Launcher.</string>
+    <string name="admin_description">Permite bloquear la pantalla con doble toque en Shenlong Movil Launcher. No puede borrar ni leer datos de tu teléfono.</string>
 </resources>

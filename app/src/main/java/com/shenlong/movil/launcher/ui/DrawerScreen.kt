@@ -8,6 +8,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +66,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -103,11 +111,36 @@ fun DrawerScreen(
     val isList = settings.drawerStyle == "list"
     val iconSize = baseIconSize(settings)
     val focus = remember { FocusRequester() }
+
+    // Deslizar hacia abajo estando arriba de la lista cierra el cajón.
+    val closeNow = rememberUpdatedState(onClose)
+    val pullToClose = remember {
+        object : NestedScrollConnection {
+            var pulled = 0f
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < 0f) pulled = 0f
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.Drag && available.y > 0f) pulled += available.y
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (pulled > 170f) closeNow.value()
+                pulled = 0f
+                return Velocity.Zero
+            }
+        }
+    }
     LaunchedEffect(focusSearch) { if (focusSearch) runCatching { focus.requestFocus() } }
 
     Box(
         Modifier
             .fillMaxSize()
+            .nestedScroll(pullToClose)
+            .pointerInput(Unit) { detectTapGestures { } }
             .background(palette.theme.background.copy(alpha = if (palette.theme.dark) 0.88f else 0.94f))
     ) {
         Column(
@@ -119,7 +152,18 @@ fun DrawerScreen(
             Spacer(Modifier.size(10.dp))
             // ---- Barra superior ----
             Row(
-                Modifier.fillMaxWidth().padding(end = 8.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(end = 8.dp)
+                    .pointerInput(Unit) {
+                        var total = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { total = 0f },
+                            onDragEnd = { if (total > 110f) closeNow.value() },
+                            onDragCancel = { total = 0f },
+                            onVerticalDrag = { _, dy -> total += dy }
+                        )
+                    },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -129,7 +173,7 @@ fun DrawerScreen(
                         .weight(1f)
                         .clip(shape)
                         .background(palette.theme.surface.copy(alpha = 0.7f))
-                        .border(1.5.dp, palette.brush, shape)
+                        .neonBorder(palette, shape)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -193,8 +237,8 @@ fun DrawerScreen(
                     val state = rememberLazyGridState()
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                         val cell = iconSize + 24.dp
-                        val auto = (maxWidth / cell).toInt().coerceIn(3, 12)
-                        val cols = if (settings.gridColumns in 3..10) settings.gridColumns else auto
+                        val auto = (maxWidth / cell).toInt().coerceIn(3, 6)
+                        val cols = if (settings.gridColumns in 3..6) settings.gridColumns else auto
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(cols),
                             state = state,
@@ -259,7 +303,7 @@ private fun DrawerRow(
     }
 }
 
-/** Letras laterales: toca o arrastra para saltar a una letra. */
+/** Letras laterales: toca o arrastra para saltar a una letra. En pantallas bajas muestra solo algunas. */
 @Composable
 private fun IndexRail(list: List<AppEntry>, palette: NeonPalette, onJump: (Int) -> Unit) {
     val firstIndex = remember(list) {
@@ -270,14 +314,17 @@ private fun IndexRail(list: List<AppEntry>, palette: NeonPalette, onJump: (Int) 
     if (firstIndex.isEmpty()) return
     var height by remember { mutableStateOf(1) }
     var active by remember { mutableStateOf<Char?>(null) }
+    val heightDp = with(LocalDensity.current) { height.toDp() }
+    val step = if (heightDp >= 400.dp) 1 else if (heightDp >= 200.dp) 2 else 3
+    val shown = remember(step) { Letters.filterIndexed { i, _ -> i % step == 0 } }
 
     fun jumpAt(y: Float) {
-        val i = ((y / height) * Letters.size).toInt().coerceIn(0, Letters.size - 1)
-        // Busca la letra disponible más cercana hacia adelante
-        var k = i
+        val i = ((y / height) * shown.size).toInt().coerceIn(0, shown.size - 1)
+        val start = Letters.indexOf(shown[i])
+        var k = start
         while (k < Letters.size && Letters[k] !in firstIndex) k++
         if (k >= Letters.size) {
-            k = i
+            k = start
             while (k >= 0 && Letters[k] !in firstIndex) k--
         }
         if (k in Letters.indices) {
@@ -292,10 +339,10 @@ private fun IndexRail(list: List<AppEntry>, palette: NeonPalette, onJump: (Int) 
             .width(26.dp)
             .fillMaxHeight()
             .onSizeChanged { height = it.height.coerceAtLeast(1) }
-            .pointerInput(firstIndex) {
+            .pointerInput(firstIndex, step) {
                 detectTapGestures(onTap = { jumpAt(it.y) })
             }
-            .pointerInput(firstIndex) {
+            .pointerInput(firstIndex, step) {
                 detectDragGestures(
                     onDragStart = { jumpAt(it.y) },
                     onDragEnd = { active = null },
@@ -306,14 +353,17 @@ private fun IndexRail(list: List<AppEntry>, palette: NeonPalette, onJump: (Int) 
         verticalArrangement = Arrangement.SpaceEvenly,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Letters.forEach { ch ->
-            val on = ch in firstIndex
+        shown.forEach { ch ->
+            val from = Letters.indexOf(ch)
+            val range = Letters.subList(from, minOf(from + step, Letters.size))
+            val on = range.any { it in firstIndex }
+            val isActive = active != null && active in range
             Text(
                 ch.toString(),
                 fontSize = 10.sp,
-                fontWeight = if (ch == active) FontWeight.ExtraBold else FontWeight.Medium,
+                fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
                 color = when {
-                    ch == active -> palette.accent
+                    isActive -> palette.accent
                     on -> palette.theme.text
                     else -> palette.theme.textDim.copy(alpha = 0.35f)
                 }

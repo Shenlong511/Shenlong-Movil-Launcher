@@ -13,6 +13,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,7 +79,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.shenlong.movil.launcher.LockAccessibilityService
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.shenlong.movil.launcher.R
 import com.shenlong.movil.launcher.data.AppEntry
 import com.shenlong.movil.launcher.data.AppRepository
@@ -111,6 +118,7 @@ fun SettingsScreen(
     Box(
         Modifier
             .fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures { } }
             .background(palette.theme.background)
     ) {
         Column(
@@ -306,6 +314,9 @@ private fun AppearanceSection(settings: LauncherSettings, repo: AppRepository, p
         }
     }
 
+    SectionTitle("ESTILO DE PANELES Y BORDES", palette)
+    Chips(listOf("neon" to "Neón", "glass" to "Cristal", "flat" to "Plano"), settings.uiStyle, palette) { settings.uiStyle = it }
+
     SectionTitle("COLOR NEÓN", palette)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AccentOptions.forEach { a ->
@@ -338,7 +349,7 @@ private fun AppearanceSection(settings: LauncherSettings, repo: AppRepository, p
     SettingSlider("Tamaño de íconos", settings.iconScale, 0.7f..1.4f, palette, "${(settings.iconScale * 100).toInt()}%") { settings.iconScale = it }
     Text("Forma", color = palette.theme.text, fontSize = 16.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
     Chips(
-        listOf("circle" to "Círculo", "squircle" to "Cuadrado redondeado", "rounded" to "Redondeado", "square" to "Cuadrado"),
+        listOf("circle" to "Círculo", "squircle" to "Cuadrado redondeado", "rounded" to "Redondeado", "square" to "Cuadrado", "leaf" to "Hoja", "cut" to "Esquinas cortadas"),
         settings.iconShape, palette
     ) { settings.iconShape = it }
     SettingSwitch("Mostrar nombres", "Etiqueta bajo cada ícono", settings.showLabels, palette) { settings.showLabels = it }
@@ -454,6 +465,15 @@ private fun ScreenSection(settings: LauncherSettings, palette: NeonPalette, onSe
     SettingSwitch("Reloj de 24 horas", null, settings.clock24h, palette) { settings.clock24h = it }
     SettingSwitch("Mostrar barra de búsqueda", null, settings.showSearchBar, palette) { settings.showSearchBar = it }
     SettingSwitch("Mostrar dock", "Barra inferior con tus apps favoritas", settings.showDock, palette) { settings.showDock = it }
+    SectionTitle("DOCK", palette)
+    Chips(listOf("fixed" to "Fijo (logo al centro)", "scroll" to "Deslizable"), settings.dockMode, palette) { settings.dockMode = it }
+    if (settings.dockMode == "fixed") {
+        Text("Apps visibles en el dock", color = palette.theme.text, fontSize = 16.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+        Chips((2..6).map { it.toString() to "$it" }, settings.dockCount.toString(), palette) { settings.dockCount = it.toInt() }
+        Hint("Con el modo fijo el dock muestra hasta ${settings.dockCount} apps o carpetas y el logo del cajón en el centro.", palette)
+    } else {
+        Hint("Con el modo deslizable puedes agregar muchas apps y moverte a izquierda y derecha; el logo queda fijo al final.", palette)
+    }
     Spacer(Modifier.height(14.dp))
     NeonButton("Establecer como launcher predeterminado", palette, onClick = onSetDefault)
     Hint("Las columnas y el tamaño de los íconos se ajustan solos al tamaño de tu pantalla (celular o tablet, vertical u horizontal).", palette)
@@ -469,7 +489,7 @@ private fun DrawerSection(settings: LauncherSettings, palette: NeonPalette) {
     Chips(listOf("az" to "A - Z (con letras laterales)", "za" to "Z - A"), settings.sortOrder, palette) { settings.sortOrder = it }
     SectionTitle("COLUMNAS (CUADRÍCULA)", palette)
     Chips(
-        listOf(0 to "Automático").map { it.first.toString() to it.second } + (3..8).map { it.toString() to "$it" },
+        listOf(0 to "Automático").map { it.first.toString() to it.second } + (3..6).map { it.toString() to "$it" },
         settings.gridColumns.toString(), palette
     ) { settings.gridColumns = it.toInt() }
     Hint("En Automático se calcula según el ancho de tu pantalla para que nada se corte.", palette)
@@ -556,19 +576,35 @@ private fun AppToggleRow(app: AppEntry, repo: AppRepository, settings: LauncherS
 @Composable
 private fun GesturesSection(settings: LauncherSettings, palette: NeonPalette) {
     val ctx = LocalContext.current
+    var adminActive by remember { mutableStateOf(Utils.isLockAdminActive(ctx)) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_RESUME) adminActive = Utils.isLockAdminActive(ctx)
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+
     SettingSwitch("Doble toque para bloquear", "Toca dos veces un espacio vacío del inicio", settings.gestureDoubleTapLock, palette) { settings.gestureDoubleTapLock = it }
-    SettingSwitch("Deslizar hacia abajo", "Abre el panel de notificaciones", settings.gestureSwipeDown, palette) { settings.gestureSwipeDown = it }
+    SettingSwitch("Deslizar hacia abajo", "Abre el panel de notificaciones (en el inicio)", settings.gestureSwipeDown, palette) { settings.gestureSwipeDown = it }
     Spacer(Modifier.height(10.dp))
-    val active = LockAccessibilityService.instance != null
     Text(
-        if (active) "Servicio de accesibilidad: ACTIVO" else "Servicio de accesibilidad: apagado",
-        color = if (active) palette.accent else palette.theme.textDim, fontWeight = FontWeight.Bold,
+        if (adminActive) "Bloqueo de pantalla: ACTIVO" else "Bloqueo de pantalla: sin activar",
+        color = if (adminActive) palette.accent else palette.theme.textDim, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(horizontal = 4.dp)
     )
     Spacer(Modifier.height(8.dp))
-    NeonButton("Abrir ajustes de accesibilidad", palette) { Utils.openAccessibilitySettings(ctx) }
-    Hint("Android exige este servicio para bloquear la pantalla con un gesto. Solo se usa para bloquear y abrir notificaciones; no lee tu pantalla. Busca \"Shenlong Movil Launcher\" y actívalo.", palette)
-    Hint("Mantén presionado un espacio vacío del inicio para abrir estos Ajustes. Desliza hacia arriba para abrir el cajón.", palette)
+    if (adminActive) {
+        NeonButton("Desactivar bloqueo con doble toque", palette, filled = false) {
+            Utils.removeLockAdmin(ctx); adminActive = Utils.isLockAdminActive(ctx)
+        }
+    } else {
+        NeonButton("Activar bloqueo con doble toque", palette) { Utils.requestLockAdmin(ctx) }
+    }
+    Hint("Usa el \"administrador de dispositivo\" de Android con UNA sola función: bloquear la pantalla. No puede borrar datos ni leer tu teléfono, y no usa accesibilidad. Si algún día quieres desinstalar el launcher, primero toca Desactivar.", palette)
+    Hint("Desliza hacia arriba en el inicio para abrir el cajón y hacia abajo (dentro del cajón) para cerrarlo. Mantén presionado un espacio vacío para abrir estos Ajustes.", palette)
+    Hint("El gesto de notificaciones usa un permiso normal de Android; en algunos teléfonos el sistema puede bloquearlo. Si no abre el panel, desliza desde la barra de estado.", palette)
 }
 
 // ------------------------------------------------------------------ Respaldo
@@ -611,28 +647,58 @@ private fun BackupSection(palette: NeonPalette, onRecreate: () -> Unit) {
 @Composable
 private fun DonationSection(palette: NeonPalette) {
     val ctx = LocalContext.current
+    val cfg = LocalConfiguration.current
+    val landscape = cfg.screenWidthDp > cfg.screenHeightDp
+    val shape = RoundedCornerShape(22.dp)
+
+    @Composable
+    fun Cards(mod: Modifier) {
+        Column(mod) {
+            CopyCard("Número de cuenta (Nu de Débito)", Utils.DONATION_ACCOUNT_SHOWN, palette) {
+                Utils.copyToClipboard(ctx, "Número de cuenta", Utils.DONATION_ACCOUNT)
+            }
+            Spacer(Modifier.height(10.dp))
+            CopyCard("SPEI (CLABE)", Utils.DONATION_SPEI, palette) {
+                Utils.copyToClipboard(ctx, "CLABE SPEI", Utils.DONATION_SPEI)
+            }
+            Hint("¡Gracias por tu apoyo! Cualquier aporte, por pequeño que sea, ayuda muchísimo.", palette)
+        }
+    }
+
     Spacer(Modifier.height(8.dp))
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Image(
-            painter = painterResource(R.drawable.donacion),
-            contentDescription = "Donación",
-            contentScale = ContentScale.FillWidth,
-            modifier = Modifier
-                .widthIn(max = 460.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .border(2.dp, palette.brush, RoundedCornerShape(22.dp))
-        )
+    if (landscape) {
+        // Horizontal: imagen a la izquierda y botones de copiar a la derecha, todo visible sin buscar el scroll
+        val imgH = (cfg.screenHeightDp - 100).coerceAtLeast(180).dp
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Image(
+                painter = painterResource(R.drawable.donacion),
+                contentDescription = "Donación",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .height(imgH)
+                    .aspectRatio(1024f / 1536f)
+                    .clip(shape)
+                    .border(2.dp, palette.brush, shape)
+            )
+            Spacer(Modifier.width(16.dp))
+            Cards(Modifier.weight(1f))
+        }
+    } else {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Image(
+                painter = painterResource(R.drawable.donacion),
+                contentDescription = "Donación",
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier
+                    .widthIn(max = 460.dp)
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .border(2.dp, palette.brush, shape)
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Cards(Modifier.fillMaxWidth())
     }
-    Spacer(Modifier.height(16.dp))
-    CopyCard("Número de cuenta (Nu de Débito)", Utils.DONATION_ACCOUNT_SHOWN, palette) {
-        Utils.copyToClipboard(ctx, "Número de cuenta", Utils.DONATION_ACCOUNT)
-    }
-    Spacer(Modifier.height(10.dp))
-    CopyCard("SPEI (CLABE)", Utils.DONATION_SPEI, palette) {
-        Utils.copyToClipboard(ctx, "CLABE SPEI", Utils.DONATION_SPEI)
-    }
-    Hint("¡Gracias por tu apoyo! Cualquier aporte, por pequeño que sea, ayuda muchísimo.", palette)
 }
 
 @Composable
@@ -669,7 +735,7 @@ private fun AboutSection(palette: NeonPalette, onSetDefault: () -> Unit) {
     }
     Spacer(Modifier.height(14.dp))
     Text("Shenlong Movil Launcher", color = palette.theme.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-    Text("Versión 1.0.0", color = palette.accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    Text("Versión 1.1.4", color = palette.accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
     Spacer(Modifier.height(14.dp))
     Hint("Un launcher moderno con estilo neón para celulares y tablets: cajón de apps, temas, multicolor, fondos con imagen y video, apps ocultas, carpetas y gestos.", palette)
     Spacer(Modifier.height(10.dp))

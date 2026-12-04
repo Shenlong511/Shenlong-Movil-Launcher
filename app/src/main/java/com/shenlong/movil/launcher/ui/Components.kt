@@ -8,6 +8,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -134,8 +139,8 @@ fun NeonCard(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(palette.theme.surface.copy(alpha = if (palette.theme.dark) 0.78f else 0.92f))
-            .border(1.5.dp, palette.brush, shape)
+            .background(palette.theme.surface.copy(alpha = palette.surfaceAlpha(if (palette.theme.dark) 0.78f else 0.92f)))
+            .neonBorder(palette, shape)
             .padding(contentPadding)
     ) {
         content()
@@ -152,4 +157,13 @@ fun SectionTitle(text: String, palette: NeonPalette, modifier: Modifier = Modifi
         letterSpacing = 1.2.sp,
         modifier = modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp, start = 4.dp)
     )
+}
+
+/** Tarjeta para diálogos: nunca es más alta que la pantalla y se desplaza (importante en horizontal). */
+@Composable
+fun DialogCard(palette: NeonPalette, content: @Composable ColumnScope.() -> Unit) {
+    val maxH = (LocalConfiguration.current.screenHeightDp - 56).coerceAtLeast(200).dp
+    NeonCard(palette, modifier = Modifier.heightIn(max = maxH)) {
+        Column(Modifier.verticalScroll(rememberScrollState())) { content() }
+    }
 }

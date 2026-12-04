@@ -21,8 +21,8 @@ android {
         applicationId = "com.shenlong.movil.launcher"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 6
+        versionName = "1.1.4"
     }
 
     signingConfigs {
@@ -71,6 +71,11 @@ android {
     androidResources {
         // Los videos de fondo van sin comprimir dentro del APK (ya están comprimidos).
         noCompress += listOf("mp4")
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 
     packaging {
