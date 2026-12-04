@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawOutline
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.draw.drawWithContent
 import com.shenlong.movil.launcher.data.LauncherSettings
@@ -317,10 +317,15 @@ fun Modifier.neonBorder(palette: NeonPalette, shape: Shape, width: Dp = 1.5.dp):
         drawContent()
         val outline = shape.createOutline(size, layoutDirection, this)
         val w = 2.dp.toPx()
-        drawOutline(
-            outline, palette.brush,
-            style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
-        )
+        val st = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+        when (outline) {
+            is Outline.Rectangle -> drawRect(palette.brush, topLeft = outline.rect.topLeft, size = outline.rect.size, style = st)
+            is Outline.Rounded -> {
+                val p = androidx.compose.ui.graphics.Path().apply { addRoundRect(outline.roundRect) }
+                drawPath(p, palette.brush, style = st)
+            }
+            is Outline.Generic -> drawPath(outline.path, palette.brush, style = st)
+        }
     }
     "soft" -> this.border(1.dp, SolidColor(palette.accent.copy(alpha = 0.3f)), shape)
     "cut", "square" -> this.border(width, palette.brush, shape)

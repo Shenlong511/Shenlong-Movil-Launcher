@@ -742,7 +742,7 @@ private fun AboutSection(palette: NeonPalette, onSetDefault: () -> Unit) {
     }
     Spacer(Modifier.height(14.dp))
     Text("Shenlong Movil Launcher", color = palette.theme.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-    Text("Versión 1.2.1", color = palette.accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    Text("Versión 1.2.2", color = palette.accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
     Spacer(Modifier.height(14.dp))
     Hint("Un launcher moderno con estilo neón para celulares y tablets: cajón de apps, temas, multicolor, fondos con imagen y video, apps ocultas, carpetas y gestos.", palette)
     Spacer(Modifier.height(10.dp))
