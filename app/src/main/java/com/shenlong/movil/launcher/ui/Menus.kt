@@ -288,7 +288,7 @@ fun FolderDialog(
                                     AppIconView(
                                         a, repo, settings, palette, 54.dp,
                                         modifier = Modifier.width(cellW),
-                                        onClick = { onDismiss(); Utils.launchApp(ctx, a) },
+                                        onClick = { if (dragKey == null) { onDismiss(); Utils.launchApp(ctx, a) } },
                                         onLongClick = null
                                     )
                                 }

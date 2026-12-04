@@ -305,12 +305,12 @@ fun HomeScreen(
                                 is HomeItem.App -> appMap[item.key]?.let { a ->
                                     AppIconView(
                                         a, repo, settings, palette, iconSize,
-                                        onClick = { Utils.launchApp(ctx, a) },
+                                        onClick = { if (dragKey == null) Utils.launchApp(ctx, a) },
                                         onLongClick = null
                                     )
                                 }
                                 is HomeItem.Folder -> store.folderById(item.id)?.let { f ->
-                                    FolderIconView(f, appMap, repo, settings, palette, iconSize, onClick = { onOpenFolder(f.id) }, onLongClick = null)
+                                    FolderIconView(f, appMap, repo, settings, palette, iconSize, onClick = { if (dragKey == null) onOpenFolder(f.id) }, onLongClick = null)
                                 }
                             }
                         }

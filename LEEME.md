@@ -1,4 +1,4 @@
-# Shenlong Movil Launcher (v1.2.3)
+# Shenlong Movil Launcher (v1.2.4)
 
 Launcher moderno con estilo neón para celulares y tablets (Android 8.0+).
 Kotlin + Jetpack Compose. Package: `com.shenlong.movil.launcher`
