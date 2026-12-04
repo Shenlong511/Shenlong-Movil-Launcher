@@ -287,7 +287,16 @@ fun HomeScreen(
                                             }
                                             dragKey = null; dragOffset = Offset.Zero; dragCenterY = -1f
                                         },
-                                        onDragCancel = { dragKey = null; dragOffset = Offset.Zero; dragCenterY = -1f }
+                                        onDragCancel = {
+                                            // Mantener presionado y soltar sin mover: abre el menú
+                                            if (dragKey == k && moved < 20f) {
+                                                when (item) {
+                                                    is HomeItem.App -> appMap[item.key]?.let(onAppMenu)
+                                                    is HomeItem.Folder -> onOpenFolder(item.id)
+                                                }
+                                            }
+                                            dragKey = null; dragOffset = Offset.Zero; dragCenterY = -1f
+                                        }
                                     )
                                 },
                             contentAlignment = Alignment.Center

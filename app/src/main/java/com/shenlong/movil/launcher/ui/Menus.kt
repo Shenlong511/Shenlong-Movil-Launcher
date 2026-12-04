@@ -1,5 +1,16 @@
 package com.shenlong.movil.launcher.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.floor
+import androidx.compose.foundation.layout.Box
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -211,18 +222,77 @@ fun FolderDialog(
                 )
                 Text("Toca el nombre para cambiarlo", color = palette.theme.textDim, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    folder.apps.filter { it !in settings.hiddenApps }.mapNotNull { apps[it] }.chunked(3).forEach { rowApps ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            rowApps.forEach { a ->
-                                AppIconView(
-                                    a, repo, settings, palette, 54.dp,
-                                    modifier = Modifier.width(86.dp),
-                                    onClick = { onDismiss(); Utils.launchApp(ctx, a) },
-                                    onLongClick = { onLongApp(a) }
-                                )
+                Text("Mantén presionada una app y arrástrala para cambiarla de lugar", color = palette.theme.textDim, fontSize = 11.sp)
+                Spacer(Modifier.height(6.dp))
+                val visible = folder.apps.filter { it !in settings.hiddenApps }.mapNotNull { apps[it] }
+                val cellW = 86.dp
+                val cellH = 100.dp
+                val density = LocalDensity.current
+                val cwPx = with(density) { cellW.toPx() }
+                val chPx = with(density) { cellH.toPx() }
+                val rowsN = ((visible.size + 2) / 3).coerceAtLeast(1)
+                var dragKey by remember { mutableStateOf<String?>(null) }
+                var dragOff by remember { mutableStateOf(Offset.Zero) }
+                Column(
+                    Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(Modifier.size(cellW * 3, cellH * rowsN)) {
+                        visible.forEachIndexed { i, a ->
+                            key(a.key) {
+                                val isDrag = dragKey == a.key
+                                Box(
+                                    Modifier
+                                        .offset(cellW * (i % 3), cellH * (i / 3))
+                                        .size(cellW, cellH)
+                                        .zIndex(if (isDrag) 10f else 0f)
+                                        .graphicsLayer {
+                                            if (isDrag) {
+                                                translationX = dragOff.x
+                                                translationY = dragOff.y
+                                                scaleX = 1.1f
+                                                scaleY = 1.1f
+                                                alpha = 0.92f
+                                            }
+                                        }
+                                        .pointerInput(a.key, i, visible.size) {
+                                            var moved = 0f
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = { dragKey = a.key; dragOff = Offset.Zero; moved = 0f },
+                                                onDrag = { change, amount ->
+                                                    change.consume()
+                                                    dragOff += amount
+                                                    moved += amount.getDistance()
+                                                },
+                                                onDragEnd = {
+                                                    if (moved < 20f) {
+                                                        onLongApp(a)
+                                                    } else {
+                                                        val cx = (i % 3) * cwPx + cwPx / 2 + dragOff.x
+                                                        val cy = (i / 3) * chPx + chPx / 2 + dragOff.y
+                                                        val tc = floor(cx / cwPx).toInt().coerceIn(0, 2)
+                                                        val tr = floor(cy / chPx).toInt().coerceIn(0, rowsN - 1)
+                                                        val ti = (tr * 3 + tc).coerceIn(0, visible.size - 1)
+                                                        if (ti != i) store.reorderInFolder(folder.id, a.key, visible[ti].key)
+                                                    }
+                                                    dragKey = null; dragOff = Offset.Zero
+                                                },
+                                                onDragCancel = {
+                                                    if (dragKey == a.key && moved < 20f) onLongApp(a)
+                                                    dragKey = null; dragOff = Offset.Zero
+                                                }
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AppIconView(
+                                        a, repo, settings, palette, 54.dp,
+                                        modifier = Modifier.width(cellW),
+                                        onClick = { onDismiss(); Utils.launchApp(ctx, a) },
+                                        onLongClick = null
+                                    )
+                                }
                             }
-                            repeat(3 - rowApps.size) { Spacer(Modifier.width(86.dp)) }
                         }
                     }
                 }

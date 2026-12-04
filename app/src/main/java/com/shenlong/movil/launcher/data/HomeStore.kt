@@ -254,6 +254,20 @@ class HomeStore(context: Context) {
         save()
     }
 
+    /** Mueve [key] a la posición que ocupa [targetKey] dentro de la carpeta. */
+    fun reorderInFolder(id: String, key: String, targetKey: String) {
+        val idx = folders.indexOfFirst { it.id == id }
+        if (idx < 0) return
+        val list = folders[idx].apps.toMutableList()
+        val from = list.indexOf(key)
+        val to = list.indexOf(targetKey)
+        if (from < 0 || to < 0 || from == to) return
+        list.removeAt(from)
+        list.add(to, key)
+        folders[idx] = folders[idx].copy(apps = list)
+        save()
+    }
+
     fun renameFolder(id: String, name: String) {
         val idx = folders.indexOfFirst { it.id == id }
         if (idx >= 0) {
